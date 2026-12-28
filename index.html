@@ -81,7 +81,7 @@ input.t[aria-invalid=true]{border-color:var(--err)}
 .send:disabled{opacity:.65;cursor:default}
 .msg{margin-top:10px;font-weight:500;color:var(--err)}.msg:empty{display:none}
 .prog{height:8px;background:var(--rule);margin-top:12px}.prog i{display:block;height:100%;width:0;background:var(--gold);transition:width .3s}
-.done{text-align:center;padding-block:56px 40px;display:grid;justify-items:center;gap:12px}
+.done{align-content:center;text-align:center;padding-block:56px 40px;display:grid;justify-items:center;gap:12px}
 .done h2{font-size:32px}.done svg{width:120px;height:120px}
 </style>
 
@@ -208,7 +208,7 @@ footer a:focus-visible{outline-color:#fff}
 // ضع هنا رابط تطبيق الويب من Google Apps Script (ينتهي بـ /exec)
 const ENDPOINT = "https://script.google.com/macros/s/AKfycbwgdtYSdueBVMik_-KKuTTa2l7POhwDErWOpfpTtNjgqPFxmqY2ZoVxwwItAiu-a3fGig/exec";
 
-const MAX = 100 * 1024 * 1024, CHUNK = 3 * 1024 * 1024, ROWS = 15;
+const MAX = 100 * 1024 * 1024, CHUNK = 512 * 1024, ROWS = 15;
 const $ = id => document.getElementById(id);
 const show = (id, on) => { $(id).hidden = !on; };
 const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); };
@@ -378,9 +378,12 @@ $("form").onsubmit = async e => {
       if (mode === "link") await call({ action: "link", ...meta, link });
       else {
         const { id } = await call({ action: "start", ...meta, type: t.blob.type, size: t.blob.size });
+        let step = CHUNK; // يكبر الجزء كلما كان الاتصال أسرع
         for (let at = 0; at < t.blob.size;) {
-          const r = await call({ action: "chunk", id, at, data: await b64(t.blob.slice(at, at + CHUNK)) });
+          const t0 = performance.now();
+          const r = await call({ action: "chunk", id, at, data: await b64(t.blob.slice(at, at + step)) });
           at = r.next; progress(at / t.blob.size);
+          if (performance.now() - t0 < 5000) step = Math.min(step * 2, 8 * CHUNK);
         }
       }
     } catch (x) {
@@ -391,7 +394,7 @@ $("form").onsubmit = async e => {
   }
   $("dt").textContent = preview ? "النموذج يعمل" : "وصلت تلاوتك";
   $("dp").textContent = preview ? "هذه معاينة للتصميم، ولم يُرسل شيء. يبدأ الاستقبال بعد ربط الصفحة بـ Google Drive." : `شكرًا يا ${reader}، تقبّل الله منك.`;
-  show("form", false); show("done", true); $("done").focus();
+  $("done").style.minHeight = $("form").offsetHeight + "px"; show("form", false); show("done", true); $("done").focus();
   dropAudio(); takes = { rec: null, file: null }; $("form").reset(); $("file").value = ""; show("prog", false); $("send").textContent = "أرسل التلاوة"; ui();
 };
 /* الآيات المقترحة */
